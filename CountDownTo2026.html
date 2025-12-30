@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 Celebration Countdown</title>
+    <style>
+        :root {
+            --neon: #00f2ff;
+            --bg-dark: #050505;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-dark);
+            color: white;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Fireworks Layer */
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            cursor: crosshair;
+        }
+
+        /* UI Layer */
+        .ui-layer {
+            position: relative;
+            z-index: 2;
+            text-align: center;
+            pointer-events: none; /* Allows clicking "through" text to fireworks */
+            user-select: none;
+        }
+
+        h1 {
+            font-size: 1rem;
+            letter-spacing: 12px;
+            color: #444;
+            text-transform: uppercase;
+            margin-bottom: 30px;
+        }
+
+        .countdown-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 4vw;
+        }
+
+        .segment {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .number {
+            font-size: 12rem; /* Hero size */
+            font-weight: 900;
+            line-height: 0.9;
+            text-shadow: 0 0 20px var(--neon), 0 0 40px var(--neon);
+        }
+
+        .label {
+            font-size: 1.2rem;
+            color: var(--neon);
+            text-transform: uppercase;
+            margin-top: 15px;
+            letter-spacing: 6px;
+            opacity: 0.7;
+        }
+
+        .hidden { display: none !important; }
+
+        /* Tablet/Mobile Scaling */
+        @media (max-width: 1024px) {
+            .number { font-size: 6rem; }
+            .countdown-container { gap: 20px; }
+        }
+
+        @media (max-width: 600px) {
+            .number { font-size: 3.5rem; }
+            h1 { letter-spacing: 5px; font-size: 0.8rem; }
+            .label { font-size: 0.7rem; letter-spacing: 2px; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas"></canvas>
+
+    <div class="ui-layer">
+        <h1 id="title">Target: January 1, 2026</h1>
+        <div class="countdown-container">
+            <div id="day-box" class="segment">
+                <div id="days" class="number">00</div>
+                <div class="label">Days</div>
+            </div>
+            <div class="segment">
+                <div id="hours" class="number">00</div>
+                <div class="label">Hrs</div>
+            </div>
+            <div class="segment">
+                <div id="minutes" class="number">00</div>
+                <div class="label">Min</div>
+            </div>
+            <div class="segment">
+                <div id="seconds" class="number">00</div>
+                <div class="label">Sec</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. COUNTDOWN SYSTEM ---
+        const targetDate = new Date("Jan 1, 2026 00:00:00").getTime();
+
+        function updateTimer() {
+            const now = new Date().getTime();
+            const diff = targetDate - now;
+
+            if (diff <= 0) {
+                document.querySelector('.ui-layer').innerHTML = 
+                    "<h1 style='color:var(--neon); font-size: 5rem; letter-spacing: 2px;'>HAPPY 2026!</h1>";
+                return;
+            }
+
+            const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            const s = Math.floor((diff % (1000 * 60)) / 1000);
+
+            // Hide days if less than 24 hours left
+            if (d <= 0) {
+                document.getElementById('day-box').classList.add('hidden');
+            } else {
+                document.getElementById('days').innerText = d.toString().padStart(2, '0');
+            }
+
+            document.getElementById('hours').innerText = h.toString().padStart(2, '0');
+            document.getElementById('minutes').innerText = m.toString().padStart(2, '0');
+            document.getElementById('seconds').innerText = s.toString().padStart(2, '0');
+        }
+
+        setInterval(updateTimer, 1000);
+        updateTimer();
+
+        // --- 2. FIREWORKS ENGINE ---
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                // Random explosion velocity
+                this.velocity = {
+                    x: (Math.random() - 0.5) * 10,
+                    y: (Math.random() - 0.5) * 10
+                };
+                this.alpha = 1;
+                this.friction = 0.97;
+                this.gravity = 0.2;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+
+            update() {
+                this.velocity.x *= this.friction;
+                this.velocity.y *= this.friction;
+                this.velocity.y += this.gravity;
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                this.alpha -= 0.012;
+            }
+        }
+
+        function createFirework(x, y) {
+            const hue = Math.random() * 360;
+            const color = `hsl(${hue}, 100%, 60%)`;
+            for (let i = 0; i < 40; i++) {
+                particles.push(new Particle(x, y, color));
+            }
+        }
+
+        function animate() {
+            // Semi-transparent fill creates the "motion trail"
+            ctx.fillStyle = 'rgba(5, 5, 5, 0.2)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach((particle, index) => {
+                if (particle.alpha > 0) {
+                    particle.update();
+                    particle.draw();
+                } else {
+                    particles.splice(index, 1);
+                }
+            });
+            requestAnimationFrame(animate);
+        }
+
+        // Automatic fireworks every 2.5 seconds
+        setInterval(() => {
+            createFirework(Math.random() * canvas.width, Math.random() * canvas.height * 0.6);
+        }, 2500);
+
+        // Click interaction
+        window.addEventListener('mousedown', (e) => {
+            createFirework(e.clientX, e.clientY);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
